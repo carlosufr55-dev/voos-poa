@@ -109,7 +109,7 @@
       <h1>Voos POA em tempo real
         <small>Aeroporto Internacional Salgado Filho · Porto Alegre</small>
       </h1>
-      <span class="versao">v1 público</span>
+      <span class="versao">v2 público</span>
     </div>
     <div class="relogio">
       <div class="hora" id="relogio">--:--</div>
@@ -385,12 +385,25 @@ function renderAtualizado() {
 }
 
 /* ---------- busca de dados ---------- */
-function carregar() {
+function buscarDireto() {
   return fetch(API, { headers: { "X-Current-Site-Id": SITE_ID } })
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
-    })
+    });
+}
+function buscarReserva() {
+  /* Cópia dos dados publicada junto com a página (atualizada a cada poucos
+     minutos). Serve quando a rede bloqueia a fonte oficial direto. */
+  return fetch("dados.json?t=" + Date.now())
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+}
+function carregar() {
+  return buscarDireto()
+    .catch(function () { return buscarReserva(); })
     .then(function (json) {
       var dados = {
         partidas: normalizar(json.departures, "partidas"),
