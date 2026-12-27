@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voos POA em tempo real — Porto Alegre Airport</title>
+<meta name="description" content="Partidas e chegadas do Aeroporto de Porto Alegre em tempo real: pontualidade, atrasos e cancelamentos. Fonte oficial Fraport.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --azul: #0a1e5e; --azul2: #10297a; --azul3: #16338f;
+    --linha: rgba(255,255,255,.08); --texto: #fff; --suave: #b9c6f2;
+    --amarelo: #ffd21f; --verde: #37e08b; --vermelho: #ff5a5a; --laranja: #ffb02e;
+  }
+  html { background: var(--azul); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: linear-gradient(180deg, var(--azul2), var(--azul) 240px);
+    color: var(--texto); min-height: 100vh; padding-bottom: 64px;
+  }
+  header { padding: 14px 14px 8px; max-width: 860px; margin: 0 auto; }
+  .topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 21px; line-height: 1.2; font-weight: 800; }
+  h1 small { display: block; font-size: 12.5px; font-weight: 600; color: var(--suave); margin-top: 3px; }
+  .relogio { text-align: right; flex: none; }
+  .relogio .hora { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .relogio .data { font-size: 11.5px; color: var(--suave); text-transform: capitalize; }
+  .versao { display: inline-block; margin-top: 6px; font-size: 10.5px; font-weight: 700;
+    color: #06123c; background: var(--amarelo); border-radius: 999px; padding: 2px 8px; }
+  .atualizado { font-size: 12px; color: var(--suave); margin-top: 8px; }
+  .atualizado .falha { color: var(--laranja); font-weight: 700; }
+
+  #banner { display: none; max-width: 860px; margin: 10px auto 0; padding: 0 14px; }
+  #banner .caixa { background: #5e0a0a; border: 1.5px solid var(--vermelho); border-radius: 12px; padding: 11px 13px; }
+  #banner h2 { font-size: 14px; margin-bottom: 5px; }
+  #banner li { font-size: 13.5px; margin-left: 16px; line-height: 1.45; }
+  #banner .fechar { float: right; background: none; border: none; color: #fff; font-size: 17px; cursor: pointer; padding: 0 2px; }
+
+  .resumo { max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
+  .resumo .caixa { background: var(--azul3); border-radius: 14px; padding: 13px 15px; }
+  .resumo .rotulo { font-size: 12.5px; color: var(--suave); font-weight: 600; }
+  .resumo .pct { font-size: 40px; font-weight: 800; line-height: 1.05; }
+  .resumo .nums { display: flex; gap: 8px; margin-top: 6px; text-align: center; }
+  .resumo .nums div { flex: 1; }
+  .resumo .nums b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .resumo .nums span { font-size: 11px; color: var(--suave); }
+  .resumo .nota { font-size: 11px; color: var(--suave); margin-top: 8px; line-height: 1.4; }
+  .c-verde { color: var(--verde); } .c-amarelo { color: var(--amarelo); } .c-vermelho { color: var(--vermelho); }
+
+  .controles { max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
+  .abas { display: flex; background: var(--azul3); border-radius: 999px; padding: 4px; }
+  .abas button { flex: 1; border: none; background: transparent; color: var(--suave);
+    font-size: 16px; font-weight: 800; padding: 11px 6px; border-radius: 999px; cursor: pointer; }
+  .abas button.ativa { background: var(--amarelo); color: #06123c; }
+  .abas .badge { display: inline-block; min-width: 21px; padding: 1px 5px; border-radius: 999px;
+    background: var(--vermelho); color: #fff; font-size: 12px; vertical-align: 2px; margin-left: 4px; }
+  .linha-busca { display: flex; gap: 8px; margin-top: 10px; }
+  .linha-busca input { flex: 1; min-width: 0; border: 1.5px solid rgba(255,255,255,.25); border-radius: 10px;
+    background: rgba(255,255,255,.08); color: #fff; font-size: 15px; padding: 11px 12px; outline: none; }
+  .linha-busca input::placeholder { color: var(--suave); }
+  .btn { border: 1.5px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff;
+    font-size: 13.5px; font-weight: 700; border-radius: 10px; padding: 10px 13px; cursor: pointer; white-space: nowrap; }
+  .btn:active { background: rgba(255,255,255,.2); }
+  .btn.ligado { background: var(--amarelo); color: #06123c; border-color: var(--amarelo); }
+  .linha-botoes { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .dica-alerta { font-size: 11.5px; color: var(--suave); margin-top: 7px; }
+
+  main { max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  thead th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--suave);
+    text-align: left; padding: 6px 5px; border-bottom: 2px solid rgba(255,255,255,.25); }
+  tbody td { padding: 9px 5px; border-bottom: 1px solid var(--linha); vertical-align: top; font-size: 14px; }
+  tbody tr:nth-child(even) { background: rgba(255,255,255,.045); }
+  td.hora { font-weight: 700; white-space: nowrap; }
+  td.est { white-space: nowrap; color: var(--suave); }
+  td.est.difere { color: var(--amarelo); font-weight: 800; }
+  td.est.atraso { color: var(--laranja); font-weight: 800; }
+  .voo { font-weight: 800; white-space: nowrap; }
+  .cia { display: block; font-size: 11px; color: var(--suave); font-weight: 500; }
+  .destino { font-weight: 600; }
+  .atraso-tag { display: inline-block; margin-left: 5px; font-size: 10.5px; font-weight: 800;
+    color: #06123c; background: var(--laranja); border-radius: 5px; padding: 1px 5px; vertical-align: 1px; }
+  td.portao { font-weight: 800; text-align: center; white-space: nowrap; }
+  .status { font-weight: 700; font-size: 12.5px; line-height: 1.25; display: block; }
+  .st-cancelado { color: var(--vermelho); }
+  .st-embarque { color: var(--verde); }
+  .st-ultima { color: var(--amarelo); }
+  .st-proximo { color: #7dd8ff; }
+  .st-feito { color: var(--suave); }
+  .vazio, .carregando, .erro { text-align: center; color: var(--suave); padding: 34px 16px; font-size: 15px; line-height: 1.5; }
+  .erro { color: #ffd9d9; }
+  .erro b { color: #fff; }
+
+  footer { max-width: 860px; margin: 18px auto 0; padding: 0 14px; font-size: 11.5px; color: var(--suave); line-height: 1.55; }
+  .faixa { position: fixed; left: 0; right: 0; bottom: 0; background: var(--amarelo); color: #06123c;
+    font-size: 12.5px; font-weight: 700; text-align: center; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); z-index: 5; }
+  @media (max-width: 430px) {
+    h1 { font-size: 18px; } .relogio .hora { font-size: 21px; }
+    tbody td { font-size: 13px; padding: 8px 3px; }
+    thead th { font-size: 9.5px; padding: 6px 3px; }
+    .status { font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <div>
+      <h1>Voos POA em tempo real
+        <small>Aeroporto Internacional Salgado Filho · Porto Alegre</small>
+      </h1>
+      <span class="versao">v1 público</span>
+    </div>
+    <div class="relogio">
+      <div class="hora" id="relogio">--:--</div>
+      <div class="data" id="dataHoje"></div>
+    </div>
+  </div>
+  <p class="atualizado" id="atualizado">Carregando voos da fonte oficial…</p>
+</header>
+
+<section id="banner" aria-live="polite">
+  <div class="caixa">
+    <button class="fechar" id="fecharBanner" aria-label="Fechar alerta">×</button>
+    <h2 id="bannerTitulo">Alerta de voos</h2>
+    <ul id="bannerLista"></ul>
+  </div>
+</section>
+
+<section class="resumo">
+  <div class="caixa">
+    <div class="rotulo">Pontualidade de hoje · partidas</div>
+    <div class="pct" id="pct">—</div>
+    <div class="nums">
+      <div><b id="nTotal">—</b><span>voos</span></div>
+      <div><b class="c-verde" id="nOk">—</b><span>no horário</span></div>
+      <div><b class="c-amarelo" id="nAtrasadas">—</b><span>atrasadas</span></div>
+      <div><b class="c-vermelho" id="nCanceladas">—</b><span>canceladas</span></div>
+    </div>
+    <p class="nota" id="resumoNota">No horário = atraso menor que 15 min e não cancelado.</p>
+  </div>
+</section>
+
+<section class="controles">
+  <div class="abas" role="tablist">
+    <button id="abaPartidas" class="ativa" role="tab">Partidas <span class="badge" id="badgePartidas" hidden></span></button>
+    <button id="abaChegadas" role="tab">Chegadas <span class="badge" id="badgeChegadas" hidden></span></button>
+  </div>
+  <div class="linha-busca">
+    <input id="busca" type="search" placeholder="Buscar voo ou destino (ex.: G31795, Brasília)" autocomplete="off">
+    <button class="btn" id="btnAtualizar">Atualizar</button>
+  </div>
+  <div class="linha-botoes">
+    <button class="btn" id="btnFiltro">Só atrasos e cancelamentos</button>
+    <button class="btn" id="btnAlertas">Alertas: desligado</button>
+    <button class="btn" id="btnTestar">Testar alerta</button>
+  </div>
+  <p class="dica-alerta">Com os alertas ligados, esta página avisa com som e vibração quando um voo atrasar 15 min ou mais, ou for cancelado. O alerta funciona com a página aberta.</p>
+</section>
+
+<main>
+  <div id="conteudo"><p class="carregando">Carregando o painel de voos…</p></div>
+</main>
+
+<footer>
+  <p>Fonte oficial: Fraport / Porto Alegre Airport (portoalegre-airport.com.br). Horários e portões podem mudar — confirme sempre com a sua companhia aérea antes de ir ao aeroporto.</p>
+</footer>
+
+<div class="faixa">O portão de embarque será informado até 90 minutos antes do horário da partida</div>
+
+<script>
+"use strict";
+var API = "https://api-site.fraport-brasil.com/api/flight?page=1&per_page=200&home=false&all=true&language_slug=pt";
+var SITE_ID = "portoalegre-airport.com.br"; /* identificador publico do site da Fraport */
+var TZ = "America/Sao_Paulo";
+
+var estado = {
+  aba: "partidas",
+  busca: "",
+  soProblemas: false,
+  dados: null,          /* ultimo dado bom */
+  atualizadoEm: null,   /* Date da ultima busca boa */
+  falha: false,
+  alertas: localStorage.getItem("poa-alertas") === "1",
+  vistos: {},           /* chave -> faixa de alerta ja avisada */
+  primeiraCarga: true
+};
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function agoraSP() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
+}
+function hojeSP() {
+  var d = agoraSP();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function minutos(hhmm) {
+  var p = String(hhmm || "").split(":");
+  return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+}
+function atrasoMin(v) {
+  var d = minutos(v.estimated_time) - minutos(v.scheduled_time);
+  if (d < -720) d += 1440;
+  if (d > 720) d -= 1440;
+  return d;
+}
+function faixa(v) { /* 0 ok, 1 = 15+, 2 = 30+, 3 = 60+, 4 = 120+, 9 = cancelado */
+  if (v.status && v.status.text === "Cancelado") return 9;
+  var d = atrasoMin(v);
+  if (d >= 120) return 4;
+  if (d >= 60) return 3;
+  if (d >= 30) return 2;
+  if (d >= 15) return 1;
+  return 0;
+}
+function normalizar(lista, tipo) {
+  return (lista || []).map(function (v) {
+    var local = tipo === "partidas" ? (v.destination || {}) : (v.origin || {});
+    return {
+      tipo: tipo,
+      voo: v.flight || "",
+      cia: (v.airline && v.airline.text) || "",
+      local: local.name || "",
+      iata: local.iata || "",
+      programado: v.scheduled_time || "",
+      estimado: v.estimated_time || "",
+      original: v.original_scheduled_time || "",
+      portao: v.gate || "",
+      status: (v.status && v.status.text) || "",
+      atraso: atrasoMin(v),
+      faixa: faixa(v),
+      chave: tipo + "|" + (v.flight || "") + "|" + (v.original_scheduled_time || "")
+    };
+  });
+}
+function deHoje(lista) {
+  var hoje = hojeSP();
+  return lista.filter(function (v) { return v.original.indexOf(hoje) === 0; })
+              .sort(function (a, b) { return a.original < b.original ? -1 : a.original > b.original ? 1 : 0; });
+}
+function proximasHoras(lista) {
+  /* voos de hoje a partir de 2h atras (ainda relevantes) ate o fim do dia */
+  var agora = agoraSP();
+  var limite = agora.getHours() * 60 + agora.getMinutes() - 120;
+  return deHoje(lista).filter(function (v) { return minutos(v.programado) >= limite; });
+}
+function problemas(lista) {
+  return proximasHoras(lista).filter(function (v) {
+    return v.faixa >= 1 && ["Decolagem", "Pousado", "Entregue", "Embarque encerrado"].indexOf(v.status) === -1;
+  });
+}
+
+/* ---------- relogio ---------- */
+function tickRelogio() {
+  var d = agoraSP();
+  $("relogio").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  $("dataHoje").textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+}
+setInterval(tickRelogio, 15000); tickRelogio();
+
+/* ---------- som e vibracao ---------- */
+var audioCtx = null;
+function tocarAlerta() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [880, 880, 1174].forEach(function (freq, i) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + i * 0.22);
+      g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + i * 0.22 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + i * 0.22 + 0.2);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + i * 0.22); o.stop(audioCtx.currentTime + i * 0.22 + 0.22);
+    });
+  } catch (e) { /* sem som neste aparelho */ }
+  try { if (navigator.vibrate) navigator.vibrate([220, 90, 220, 90, 320]); } catch (e) {}
+}
+
+/* ---------- banner de alerta ---------- */
+function textoProblema(v) {
+  var onde = v.tipo === "partidas" ? "para " + v.local : "de " + v.local;
+  if (v.faixa === 9) return "<b>" + esc(v.voo) + "</b> " + esc(onde) + " (" + esc(v.programado) + ") — <b>CANCELADO</b>";
+  return "<b>" + esc(v.voo) + "</b> " + esc(onde) + " — programado " + esc(v.programado) +
+         ", agora " + esc(v.estimado) + " (<b>+" + v.atraso + " min</b>)";
+}
+function mostrarBanner(titulo, voos) {
+  $("bannerTitulo").textContent = titulo;
+  $("bannerLista").innerHTML = voos.map(function (v) { return "<li>" + textoProblema(v) + "</li>"; }).join("");
+  $("banner").style.display = "block";
+}
+$("fecharBanner").addEventListener("click", function () { $("banner").style.display = "none"; });
+
+function checarAlertas(dados, silencioso) {
+  var atuais = problemas(dados.partidas).concat(problemas(dados.chegadas));
+  var novos = [];
+  atuais.forEach(function (v) {
+    if (v.faixa > (estado.vistos[v.chave] || 0)) novos.push(v);
+    if (v.faixa > (estado.vistos[v.chave] || 0)) estado.vistos[v.chave] = v.faixa;
+  });
+  if (!estado.alertas) return;
+  if (silencioso) {
+    if (atuais.length) mostrarBanner("Voos atrasados ou cancelados agora (" + atuais.length + ")", atuais);
+    return;
+  }
+  if (novos.length) {
+    mostrarBanner("Novo atraso ou cancelamento (" + novos.length + ")", novos);
+    tocarAlerta();
+  }
+}
+
+/* ---------- render ---------- */
+function classeStatus(s) {
+  if (s === "Cancelado") return "st-cancelado";
+  if (s === "Embarque") return "st-embarque";
+  if (s === "Última chamada") return "st-ultima";
+  if (s === "Embarque próximo") return "st-proximo";
+  if (["Decolagem", "Pousado", "Entregue", "Embarque encerrado"].indexOf(s) !== -1) return "st-feito";
+  return "";
+}
+function renderResumo(dados) {
+  var deps = deHoje(dados.partidas);
+  var canceladas = deps.filter(function (v) { return v.faixa === 9; }).length;
+  var atrasadas = deps.filter(function (v) { return v.faixa >= 1 && v.faixa !== 9; }).length;
+  var ok = deps.length - canceladas - atrasadas;
+  $("pct").textContent = deps.length ? Math.round(ok / deps.length * 100) + "%" : "—";
+  $("nTotal").textContent = deps.length;
+  $("nOk").textContent = ok;
+  $("nAtrasadas").textContent = atrasadas;
+  $("nCanceladas").textContent = canceladas;
+  $("resumoNota").textContent = "No horário = atraso menor que 15 min e não cancelado, sobre as " + deps.length + " partidas de hoje no painel.";
+  [["badgePartidas", problemas(dados.partidas).length],
+   ["badgeChegadas", problemas(dados.chegadas).length]].forEach(function (par) {
+    var el = $(par[0]);
+    el.hidden = par[1] === 0;
+    el.textContent = par[1];
+  });
+}
+function renderTabela() {
+  var dados = estado.dados;
+  if (!dados) return;
+  var lista = proximasHoras(dados[estado.aba]);
+  if (estado.soProblemas) lista = lista.filter(function (v) { return v.faixa >= 1; });
+  if (estado.busca) {
+    var q = estado.busca.toLowerCase();
+    lista = lista.filter(function (v) {
+      return (v.voo + " " + v.local + " " + v.iata + " " + v.cia).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+  if (!lista.length) {
+    $("conteudo").innerHTML = "<p class='vazio'>Nenhum voo encontrado" +
+      (estado.soProblemas ? " atrasado ou cancelado" : "") +
+      (estado.busca ? " para “" + esc(estado.busca) + "”" : "") + " neste período.</p>";
+    return;
+  }
+  var destinoRotulo = estado.aba === "partidas" ? "Destino" : "Origem";
+  var html = "<table><thead><tr><th>Program.</th><th>Estimado</th><th>Voo · " + destinoRotulo +
+             "</th><th>Portão</th><th>Status</th></tr></thead><tbody>";
+  lista.forEach(function (v) {
+    var estClasse = v.faixa >= 1 && v.faixa !== 9 ? "atraso" : (v.estimado !== v.programado ? "difere" : "");
+    var tag = v.faixa >= 1 && v.faixa !== 9 ? "<span class='atraso-tag'>+" + v.atraso + " min</span>" : "";
+    html += "<tr>" +
+      "<td class='hora'>" + esc(v.programado) + "</td>" +
+      "<td class='est " + estClasse + "'>" + esc(v.estimado || "—") + "</td>" +
+      "<td><span class='voo'>" + esc(v.voo) + "</span> <span class='destino'>" + esc(v.local) + "</span>" + tag +
+        (v.cia ? "<span class='cia'>" + esc(v.cia) + "</span>" : "") + "</td>" +
+      "<td class='portao'>" + esc(v.portao || "—") + "</td>" +
+      "<td><span class='status " + classeStatus(v.status) + "'>" + esc(v.status) + "</span></td>" +
+      "</tr>";
+  });
+  $("conteudo").innerHTML = html + "</tbody></table>";
+}
+function renderAtualizado() {
+  var el = $("atualizado");
+  if (!estado.atualizadoEm) { el.textContent = "Carregando voos da fonte oficial…"; return; }
+  var d = estado.atualizadoEm;
+  var hhmm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  el.innerHTML = "Atualizado às " + hhmm + " · atualiza sozinho a cada 3 minutos" +
+    (estado.falha ? " · <span class='falha'>sem conexão com a fonte agora — mostrando o último painel recebido</span>" : "");
+}
+
+/* ---------- busca de dados ---------- */
+function carregar() {
+  return fetch(API, { headers: { "X-Current-Site-Id": SITE_ID } })
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(function (json) {
+      var dados = {
+        partidas: normalizar(json.departures, "partidas"),
+        chegadas: normalizar(json.arrivals, "chegadas")
+      };
+      if (!dados.partidas.length && !dados.chegadas.length) throw new Error("resposta vazia");
+      estado.dados = dados;
+      estado.atualizadoEm = agoraSP();
+      estado.falha = false;
+      renderResumo(dados);
+      renderTabela();
+      renderAtualizado();
+      checarAlertas(dados, estado.primeiraCarga);
+      estado.primeiraCarga = false;
+    })
+    .catch(function () {
+      estado.falha = true;
+      if (estado.dados) {
+        renderAtualizado();
+      } else {
+        $("atualizado").textContent = "";
+        $("conteudo").innerHTML = "<p class='erro'><b>Não consegui carregar os voos agora.</b><br>" +
+          "Pode ser a conexão ou a fonte oficial da Fraport fora do ar. " +
+          "Toque em <b>Atualizar</b> para tentar de novo, ou confira o painel oficial em portoalegre-airport.com.br.</p>";
+      }
+    });
+}
+
+/* ---------- controles ---------- */
+function trocarAba(aba) {
+  estado.aba = aba;
+  $("abaPartidas").classList.toggle("ativa", aba === "partidas");
+  $("abaChegadas").classList.toggle("ativa", aba === "chegadas");
+  renderTabela();
+}
+$("abaPartidas").addEventListener("click", function () { trocarAba("partidas"); });
+$("abaChegadas").addEventListener("click", function () { trocarAba("chegadas"); });
+$("busca").addEventListener("input", function (e) { estado.busca = e.target.value.trim(); renderTabela(); });
+$("btnAtualizar").addEventListener("click", function () { carregar(); });
+$("btnFiltro").addEventListener("click", function () {
+  estado.soProblemas = !estado.soProblemas;
+  this.classList.toggle("ligado", estado.soProblemas);
+  renderTabela();
+});
+function pintarBotaoAlertas() {
+  $("btnAlertas").textContent = "Alertas: " + (estado.alertas ? "ligado" : "desligado");
+  $("btnAlertas").classList.toggle("ligado", estado.alertas);
+}
+$("btnAlertas").addEventListener("click", function () {
+  estado.alertas = !estado.alertas;
+  localStorage.setItem("poa-alertas", estado.alertas ? "1" : "0");
+  pintarBotaoAlertas();
+  if (estado.alertas && estado.dados) {
+    estado.vistos = {};
+    checarAlertas(estado.dados, true);
+  } else {
+    $("banner").style.display = "none";
+  }
+});
+$("btnTestar").addEventListener("click", function () {
+  mostrarBanner("Teste de alerta", [{
+    tipo: "partidas", voo: "TESTE", local: "Destino de exemplo",
+    programado: "18:00", estimado: "18:45", atraso: 45, faixa: 2
+  }]);
+  tocarAlerta();
+});
+pintarBotaoAlertas();
+
+carregar();
+setInterval(carregar, 3 * 60 * 1000);
+</script>
+</body>
+</html>
