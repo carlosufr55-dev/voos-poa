@@ -1,0 +1,39 @@
+name: Atualizar dados dos voos
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: true
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar voos na fonte oficial da Fraport
+        run: |
+          curl -sf --max-time 30 \
+            -H "X-Current-Site-Id: portoalegre-airport.com.br" \
+            -H "Origin: https://portoalegre-airport.com.br" \
+            -H "Referer: https://portoalegre-airport.com.br/pt" \
+            "https://api-site.fraport-brasil.com/api/flight?page=1&per_page=200&home=false&all=true&language_slug=pt" \
+          | jq -c '{
+              gerado_em: (now | strftime("%Y-%m-%dT%H:%M:%SZ")),
+              departures: [.departures[] | {flight, airline: {text: .airline.text}, destination, scheduled_time, estimated_time, original_scheduled_time, gate, status: {text: .status.text}}],
+              arrivals: [.arrivals[] | {flight, airline: {text: .airline.text}, origin, scheduled_time, estimated_time, original_scheduled_time, gate, status: {text: .status.text}}]
+            }' > dados.json
+          test -s dados.json
+      - name: Publicar dados atualizados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados.json
+          if git diff --cached --quiet; then
+            echo "Sem mudancas."
+          else
+            git commit -m "Atualizar dados dos voos"
+            git push
+          fi
