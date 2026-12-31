@@ -36,6 +36,34 @@
   #banner li { font-size: 13.5px; margin-left: 16px; line-height: 1.45; }
   #banner .fechar { float: right; background: none; border: none; color: #fff; font-size: 17px; cursor: pointer; padding: 0 2px; }
 
+  .meus-voos { max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
+  .meus-voos .caixa { background: var(--azul3); border: 1.5px solid rgba(255,210,31,.55); border-radius: 14px; padding: 13px 15px; }
+  .meus-voos h2 { font-size: 18px; font-weight: 800; }
+  .meus-voos .selo { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800;
+    color: #06123c; background: var(--amarelo); border-radius: 999px; padding: 2px 8px; vertical-align: 2px; }
+  .meus-voos .explica { font-size: 12.5px; color: var(--suave); line-height: 1.45; margin-top: 5px; }
+  .form-voo { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+  .form-voo .campo { flex: 1 1 130px; min-width: 0; }
+  .form-voo label { display: block; font-size: 11.5px; font-weight: 700; color: var(--suave); margin-bottom: 4px; }
+  .form-voo input { width: 100%; border: 1.5px solid rgba(255,255,255,.25); border-radius: 10px;
+    background: rgba(255,255,255,.08); color: #fff; font-size: 16px; padding: 11px 12px; outline: none;
+    color-scheme: dark; }
+  .form-voo input::placeholder { color: var(--suave); }
+  .form-voo .btn-acompanhar { flex: 1 1 100%; border: none; background: var(--amarelo); color: #06123c;
+    font-size: 15px; font-weight: 800; border-radius: 10px; padding: 12px; cursor: pointer; }
+  .form-voo .btn-acompanhar:active { filter: brightness(.92); }
+  .meus-voos .erro-form { display: none; color: #ffd9d9; font-size: 12.5px; font-weight: 700; margin-top: 8px; }
+  .lista-meus { margin-top: 11px; display: grid; gap: 8px; }
+  .cartao-voo { background: rgba(255,255,255,.07); border: 1px solid var(--linha); border-radius: 11px; padding: 10px 12px; }
+  .cartao-voo .cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .cartao-voo .titulo { font-size: 16px; font-weight: 800; }
+  .cartao-voo .titulo small { display: block; font-size: 11.5px; font-weight: 600; color: var(--suave); margin-top: 2px; }
+  .cartao-voo .remover { flex: none; border: 1.5px solid rgba(255,255,255,.35); background: transparent; color: #fff;
+    font-size: 12px; font-weight: 700; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  .cartao-voo .detalhes { font-size: 13.5px; line-height: 1.55; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .cartao-voo .fora { font-size: 13px; color: var(--suave); line-height: 1.5; margin-top: 6px; }
+  .meus-voos .vazio-meus { font-size: 13px; color: var(--suave); margin-top: 10px; }
+
   .resumo { max-width: 860px; margin: 12px auto 0; padding: 0 14px; }
   .resumo .caixa { background: var(--azul3); border-radius: 14px; padding: 13px 15px; }
   .resumo .rotulo { font-size: 12.5px; color: var(--suave); font-weight: 600; }
@@ -109,7 +137,7 @@
       <h1>Voos POA em tempo real
         <small>Aeroporto Internacional Salgado Filho · Porto Alegre</small>
       </h1>
-      <span class="versao">v2 público</span>
+      <span class="versao">v3 público</span>
     </div>
     <div class="relogio">
       <div class="hora" id="relogio">--:--</div>
@@ -124,6 +152,26 @@
     <button class="fechar" id="fecharBanner" aria-label="Fechar alerta">×</button>
     <h2 id="bannerTitulo">Alerta de voos</h2>
     <ul id="bannerLista"></ul>
+  </div>
+</section>
+
+<section class="meus-voos" aria-label="Meus voos">
+  <div class="caixa">
+    <h2>🔔 Meus voos <span class="selo" id="seloMeusVoos" hidden></span></h2>
+    <p class="explica">Coloque um ou vários voos específicos para acompanhar. Te aviso aqui, com banner, som e vibração, se algum atrasar 15 min ou mais, for cancelado ou mudar de portão — mesmo com os alertas gerais desligados, com esta página aberta. Sua lista fica salva neste aparelho.</p>
+    <form class="form-voo" id="formVoo">
+      <div class="campo">
+        <label for="campoVoo">Número do voo</label>
+        <input id="campoVoo" type="text" placeholder="Ex.: LA3433" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div class="campo">
+        <label for="campoData">Data do voo</label>
+        <input id="campoData" type="date">
+      </div>
+      <button class="btn-acompanhar" type="submit">Acompanhar voo</button>
+    </form>
+    <p class="erro-form" id="erroForm" role="alert"></p>
+    <div class="lista-meus" id="listaMeusVoos"></div>
   </div>
 </section>
 
@@ -183,8 +231,18 @@ var estado = {
   falha: false,
   alertas: localStorage.getItem("poa-alertas") === "1",
   vistos: {},           /* chave -> faixa de alerta ja avisada */
-  primeiraCarga: true
+  primeiraCarga: true,
+  meusVoos: [],         /* [{voo, data}] salvos neste aparelho */
+  vistosMeus: {}        /* voo|data -> {faixa, portao} ja avisados */
 };
+try {
+  var salvos = JSON.parse(localStorage.getItem("poa-meus-voos") || "[]");
+  if (Array.isArray(salvos)) {
+    estado.meusVoos = salvos.filter(function (m) {
+      return m && typeof m.voo === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.data || "");
+    }).slice(0, 30);
+  }
+} catch (e) { estado.meusVoos = []; }
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -314,6 +372,88 @@ function checarAlertas(dados, silencioso) {
   }
 }
 
+/* ---------- meus voos ---------- */
+function normalizarNumeroVoo(s) {
+  return String(s || "").toUpperCase().replace(/[\s-]/g, "");
+}
+function dataBR(iso) {
+  var p = String(iso || "").split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
+}
+function salvarMeusVoos() {
+  try { localStorage.setItem("poa-meus-voos", JSON.stringify(estado.meusVoos)); } catch (e) {}
+}
+function acharVooAcompanhado(m) {
+  if (!estado.dados) return null;
+  var todos = estado.dados.partidas.concat(estado.dados.chegadas);
+  for (var i = 0; i < todos.length; i++) {
+    if (normalizarNumeroVoo(todos[i].voo) === m.voo && todos[i].original.indexOf(m.data) === 0) return todos[i];
+  }
+  return null;
+}
+function renderMeusVoos() {
+  var selo = $("seloMeusVoos");
+  selo.hidden = estado.meusVoos.length === 0;
+  selo.textContent = estado.meusVoos.length + (estado.meusVoos.length === 1 ? " acompanhado" : " acompanhados");
+  if (!estado.meusVoos.length) {
+    $("listaMeusVoos").innerHTML = "<p class='vazio-meus'>Nenhum voo acompanhado ainda. Coloque o número e a data acima para monitorar.</p>";
+    return;
+  }
+  $("listaMeusVoos").innerHTML = estado.meusVoos.map(function (m, idx) {
+    var v = acharVooAcompanhado(m);
+    var cabeca = "<div class='cabeca'><div class='titulo'>" + esc(m.voo) +
+      "<small>" + esc(dataBR(m.data)) + (v ? " · " + (v.tipo === "partidas" ? "partida para " : "chegada de ") + esc(v.local) : "") + "</small></div>" +
+      "<button class='remover' type='button' data-remover='" + idx + "'>Remover</button></div>";
+    if (!v) {
+      var aviso = !estado.dados
+        ? "Carregando o painel para conferir este voo…"
+        : (m.data > hojeSP()
+          ? "Este voo ainda não está no painel do dia. Ele será acompanhado automaticamente quando entrar no painel."
+          : "Este voo não apareceu no painel desta data. Confira o número e a data, ou ele já saiu do painel.");
+      return "<div class='cartao-voo'>" + cabeca + "<p class='fora'>" + aviso + "</p></div>";
+    }
+    var tag = v.faixa >= 1 && v.faixa !== 9 ? "<span class='atraso-tag'>+" + v.atraso + " min</span>" : "";
+    return "<div class='cartao-voo'>" + cabeca +
+      "<p class='detalhes'>Programado <b>" + esc(v.programado) + "</b> · Estimado <b>" + esc(v.estimado || "—") + "</b>" + tag +
+      "<br>Portão <b>" + esc(v.portao || "a informar") + "</b> · <span class='status " + classeStatus(v.status) + "' style='display:inline'>" + esc(v.status) + "</span>" +
+      (v.cia ? "<br><span class='cia'>" + esc(v.cia) + "</span>" : "") + "</p></div>";
+  }).join("");
+}
+function checarAlertasMeusVoos(silencioso) {
+  if (!estado.dados || !estado.meusVoos.length) return;
+  var avisos = [];
+  estado.meusVoos.forEach(function (m) {
+    var v = acharVooAcompanhado(m);
+    if (!v) return;
+    var chave = m.voo + "|" + m.data;
+    var antes = estado.vistosMeus[chave];
+    if (!antes) {
+      estado.vistosMeus[chave] = { faixa: v.faixa, portao: v.portao || "" };
+      if (silencioso && v.faixa >= 1) avisos.push(v);
+      return;
+    }
+    var piorou = v.faixa > antes.faixa;
+    var mudouPortao = !!(antes.portao && v.portao && v.portao !== antes.portao);
+    if (piorou || mudouPortao) {
+      var copia = {};
+      for (var k in v) copia[k] = v[k];
+      if (mudouPortao && !piorou) copia.mudancaPortao = antes.portao + " → " + v.portao;
+      avisos.push(copia);
+    }
+    if (v.faixa > antes.faixa) antes.faixa = v.faixa;
+    if (v.portao) antes.portao = v.portao;
+  });
+  if (!avisos.length) return;
+  $("bannerTitulo").textContent = silencioso ? "Seu voo acompanhado precisa de atenção" : "Alerta do seu voo acompanhado";
+  $("bannerLista").innerHTML = avisos.map(function (v) {
+    return "<li>" + (v.mudancaPortao
+      ? "<b>" + esc(v.voo) + "</b> mudou de portão: <b>" + esc(v.mudancaPortao) + "</b>"
+      : textoProblema(v)) + "</li>";
+  }).join("");
+  $("banner").style.display = "block";
+  if (!silencioso) tocarAlerta();
+}
+
 /* ---------- render ---------- */
 function classeStatus(s) {
   if (s === "Cancelado") return "st-cancelado";
@@ -416,7 +556,9 @@ function carregar() {
       renderResumo(dados);
       renderTabela();
       renderAtualizado();
+      renderMeusVoos();
       checarAlertas(dados, estado.primeiraCarga);
+      checarAlertasMeusVoos(estado.primeiraCarga);
       estado.primeiraCarga = false;
     })
     .catch(function () {
@@ -471,6 +613,58 @@ $("btnTestar").addEventListener("click", function () {
   tocarAlerta();
 });
 pintarBotaoAlertas();
+
+/* ---------- controles: meus voos ---------- */
+function erroForm(msg) {
+  var el = $("erroForm");
+  el.textContent = msg || "";
+  el.style.display = msg ? "block" : "none";
+}
+$("campoData").value = hojeSP();
+$("campoData").min = hojeSP();
+$("formVoo").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var voo = normalizarNumeroVoo($("campoVoo").value);
+  var data = $("campoData").value;
+  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(voo)) {
+    erroForm("Confira o número do voo (ex.: LA3433, G31277, AD6024).");
+    return;
+  }
+  if (!data) { erroForm("Escolha a data do voo."); return; }
+  if (data < hojeSP()) { erroForm("Essa data já passou. Escolha a data do voo de hoje em diante."); return; }
+  if (estado.meusVoos.some(function (m) { return m.voo === voo && m.data === data; })) {
+    erroForm("Esse voo já está sendo acompanhado nesta data.");
+    return;
+  }
+  if (estado.meusVoos.length >= 30) {
+    erroForm("Você já está acompanhando 30 voos. Remova um para adicionar outro.");
+    return;
+  }
+  erroForm("");
+  estado.meusVoos.push({ voo: voo, data: data });
+  salvarMeusVoos();
+  $("campoVoo").value = "";
+  renderMeusVoos();
+  /* se ja estiver atrasado/cancelado, avisa no banner sem som */
+  var v = acharVooAcompanhado({ voo: voo, data: data });
+  if (v) {
+    estado.vistosMeus[voo + "|" + data] = { faixa: v.faixa, portao: v.portao || "" };
+    if (v.faixa >= 1) {
+      $("bannerTitulo").textContent = "Seu voo acompanhado precisa de atenção";
+      $("bannerLista").innerHTML = "<li>" + textoProblema(v) + "</li>";
+      $("banner").style.display = "block";
+    }
+  }
+});
+$("listaMeusVoos").addEventListener("click", function (e) {
+  var idx = e.target && e.target.getAttribute ? e.target.getAttribute("data-remover") : null;
+  if (idx === null) return;
+  var removido = estado.meusVoos.splice(parseInt(idx, 10), 1)[0];
+  if (removido) delete estado.vistosMeus[removido.voo + "|" + removido.data];
+  salvarMeusVoos();
+  renderMeusVoos();
+});
+renderMeusVoos();
 
 carregar();
 setInterval(carregar, 3 * 60 * 1000);
